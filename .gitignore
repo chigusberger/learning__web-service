@@ -1,0 +1,20 @@
+# .NET build outputs
+bin/
+obj/
+
+# IDE and local-only settings
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# User-specific files and secrets
+appsettings.*.local.json
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+*.log
