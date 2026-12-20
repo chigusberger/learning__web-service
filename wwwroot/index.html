@@ -25,12 +25,15 @@
     .sample { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
     .sample div { padding: 12px; border-radius: 6px; background: #10151b; white-space: pre-wrap; overflow-wrap: anywhere; }
     .sample span { display: block; margin-bottom: 4px; color: #a6b3c0; font-size: 12px; }
-    .test-cases { display: grid; gap: 10px; margin-top: 12px; }
-    .test-case { padding: 12px; border: 1px solid #303a45; border-radius: 6px; background: #10151b; }
-    .test-case-title { margin-bottom: 8px; font-weight: 600; }
-    .test-value { margin-top: 5px; color: #c5d0da; overflow-wrap: anywhere; }
-    .test-value code { color: #82e2b9; }
-    .test-status { margin-top: 9px; font-size: 14px; }
+    .test-table-wrap { margin-top: 12px; overflow-x: auto; }
+    .test-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+    .test-table caption { padding: 0 0 10px; color: #a6b3c0; text-align: left; }
+    .test-table th, .test-table td { padding: 10px; border: 1px solid #303a45; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .test-table th { background: #10151b; color: #c5d0da; font-weight: 600; }
+    .test-table code { color: #82e2b9; white-space: pre-wrap; }
+    .test-table .pending td { background: #10151b; }
+    .test-table .passed td { background: #163327; }
+    .test-table .failed td { background: #3a2024; }
     textarea { display: block; width: 100%; min-height: 390px; padding: 16px; resize: vertical; border: 0; outline: 0; background: #10151b; color: #e8edf2; font: 14px/1.6 Consolas, monospace; tab-size: 4; }
     .actions { display: flex; align-items: center; gap: 12px; padding: 12px; }
     button { padding: 9px 16px; border: 0; border-radius: 6px; background: #82e2b9; color: #102019; font-weight: 700; cursor: pointer; }
@@ -64,7 +67,7 @@
               <div><span>Ожидаемый вывод</span><code id="task-output"></code></div>
             </div>
             <h3>Тестовые случаи</h3>
-            <div id="test-cases" class="test-cases"></div>
+            <div id="test-cases" class="test-table-wrap"></div>
           </div>
         </section>
         <section>
@@ -102,40 +105,49 @@
 
     function renderTestCases(testCases, results = []) {
       const list = document.querySelector("#test-cases");
-      list.replaceChildren();
+      const table = document.createElement("table");
+      table.className = "test-table";
+
+      const caption = document.createElement("caption");
+      caption.textContent = "Входные данные и результаты, по которым проверяется решение.";
+      table.append(caption);
+
+      const header = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const title of ["Тест", "Входные значения", "Ожидаемый результат", "Полученный результат"]) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = title;
+        headerRow.append(cell);
+      }
+      header.append(headerRow);
+      table.append(header);
+
+      const body = document.createElement("tbody");
 
       testCases.forEach((testCase, index) => {
-        const card = document.createElement("article");
-        card.className = "test-case";
-
-        const title = document.createElement("div");
-        title.className = "test-case-title";
-        title.textContent = `Проверка ${index + 1}`;
-
-        const input = document.createElement("div");
-        input.className = "test-value";
-        input.append("Входные значения: ");
-        const inputCode = document.createElement("code");
-        inputCode.textContent = testCase.input;
-        input.append(inputCode);
-
-        const expected = document.createElement("div");
-        expected.className = "test-value";
-        expected.append("Ожидаемый ответ: ");
-        const expectedCode = document.createElement("code");
-        expectedCode.textContent = testCase.expected;
-        expected.append(expectedCode);
-
-        const status = document.createElement("div");
         const result = results[index];
-        status.className = `test-status ${result ? (result.ok ? "ok" : "bad") : "muted"}`;
-        status.textContent = result
-          ? (result.ok ? "Пройдена" : `Не пройдена: ${result.detail}`)
-          : "Ожидает запуска";
+        const row = document.createElement("tr");
+        row.className = result ? (result.ok ? "passed" : "failed") : "pending";
+        const values = [String(index + 1), testCase.input, testCase.expected, result?.actual || "—"];
 
-        card.append(title, input, expected, status);
-        list.append(card);
+        values.forEach((value, valueIndex) => {
+          const cell = document.createElement("td");
+          if (valueIndex > 0) {
+            const code = document.createElement("code");
+            code.textContent = value;
+            cell.append(code);
+          } else {
+            cell.textContent = value;
+          }
+          row.append(cell);
+        });
+
+        body.append(row);
       });
+
+      table.append(body);
+      list.replaceChildren(table);
     }
 
     function showResult(task, result) {
@@ -144,6 +156,7 @@
       if (result.error) {
         resultBox.textContent = result.error;
         resultBox.className = "bad";
+        renderTestCases(task.testCases);
         return;
       }
 
