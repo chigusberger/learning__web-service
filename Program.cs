@@ -15,13 +15,10 @@ static IEnumerable<TaskSummary> GetTaskSummaries()
     return ExerciseCatalog.All.Select(exercise => new TaskSummary(
         exercise.Id,
         exercise.Title,
-        exercise.Summary,
-        exercise.Topic,
         exercise.Description,
         exercise.Note,
         exercise.Example,
         exercise.Output,
-        exercise.Explanation,
         exercise.Starter,
         exercise.Order));
 }
@@ -254,13 +251,10 @@ sealed record RunRequest(string TaskId, string Code);
 sealed record TaskSummary(
     string Id,
     string Title,
-    string Summary,
-    string Topic,
     string Description,
     string Note,
     string Example,
     string Output,
-    string Explanation,
     string Starter,
     int Order);
 
@@ -274,13 +268,10 @@ sealed record RunResponse(List<TestResult> Cases, string? Error)
 sealed record PracticeExercise(
     string Id,
     string Title,
-    string Summary,
-    string Topic,
     string Description,
     string Note,
     string Example,
     string Output,
-    string Explanation,
     string Starter,
     int Order,
     string TestCalls);
@@ -292,13 +283,10 @@ static class ExerciseCatalog
         new(
             Id: "two-sum",
             Title: "Two Sum",
-            Summary: "Найдите два числа, сумма которых равна цели.",
-            Topic: "Массивы",
             Description: "Дан массив целых чисел nums и число target. Верните индексы двух значений, сумма которых равна target.",
             Note: "Решение ровно одно; нельзя использовать один элемент дважды. Порядок индексов не важен.",
             Example: "nums = [2, 7, 11, 15], target = 9",
             Output: "[0, 1]",
-            Explanation: "nums[0] + nums[1] равно 9, поэтому ответ — [0, 1].",
             Starter: """
                 // Найдите индексы двух чисел с заданной суммой.
                 public static int[] TwoSum(int[] nums, int target)
@@ -316,13 +304,10 @@ static class ExerciseCatalog
         new(
             Id: "reverse-string",
             Title: "Reverse a String",
-            Summary: "Прочитайте строку справа налево.",
-            Topic: "Строки",
             Description: "Получив строку text, верните новую строку с символами в обратном порядке.",
             Note: "Пробелы и знаки препинания — тоже символы. Пустая строка остаётся пустой.",
             Example: "text = \"hello\"",
             Output: "\"olleh\"",
-            Explanation: "Символы слова hello в обратном порядке образуют olleh.",
             Starter: """
                 // Переверните строку.
                 public static string ReverseString(string text)
@@ -340,13 +325,10 @@ static class ExerciseCatalog
         new(
             Id: "even-or-odd",
             Title: "Even or Odd",
-            Summary: "Определите, чётное число или нечётное.",
-            Topic: "Числа",
             Description: "Для целого number верните строку «Even», если число делится на два без остатка, иначе «Odd».",
             Note: "Ноль — чётное число. Отрицательные числа тоже могут быть чётными или нечётными.",
             Example: "number = 7",
             Output: "\"Odd\"",
-            Explanation: "7 делится с остатком, поэтому ответ — Odd.",
             Starter: """
                 // Верните Even или Odd.
                 public static string EvenOrOdd(int number)
@@ -364,13 +346,10 @@ static class ExerciseCatalog
         new(
             Id: "find-the-largest",
             Title: "Find the Largest",
-            Summary: "Найдите самое большое число в массиве.",
-            Topic: "Массивы",
             Description: "Для непустого массива nums верните его наибольшее число.",
             Note: "В массиве могут быть отрицательные числа и повторяющиеся значения.",
             Example: "nums = [3, 9, 2, 7]",
             Output: "9",
-            Explanation: "9 больше всех остальных значений.",
             Starter: """
                 // Найдите максимум массива.
                 public static int FindLargest(int[] nums)
@@ -388,13 +367,10 @@ static class ExerciseCatalog
         new(
             Id: "count-vowels",
             Title: "Count Vowels",
-            Summary: "Посчитайте гласные в строке.",
-            Topic: "Строки",
             Description: "Для строки text верните число букв a, e, i, o и u в ней.",
             Note: "Учитывайте строчные и заглавные латинские гласные.",
             Example: "text = \"Hello\"",
             Output: "2",
-            Explanation: "В Hello две гласные: e и o.",
             Starter: """
                 // Посчитайте гласные a, e, i, o, u.
                 public static int CountVowels(string text)
@@ -412,13 +388,10 @@ static class ExerciseCatalog
         new(
             Id: "sum-an-array",
             Title: "Sum an Array",
-            Summary: "Сложите все числа массива.",
-            Topic: "Массивы",
             Description: "Для массива nums верните сумму всех значений.",
             Note: "Для пустого массива верните 0.",
             Example: "nums = [1, 2, 3]",
             Output: "6",
-            Explanation: "1 + 2 + 3 равно 6.",
             Starter: """
                 // Сложите значения массива.
                 public static int SumArray(int[] nums)
@@ -435,3 +408,4 @@ static class ExerciseCatalog
                 """)
     ];
 }
+
