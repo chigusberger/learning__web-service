@@ -95,6 +95,7 @@ static string BuildRunnerSource(string userCode, string testCalls)
 {
     // The user's method is placed in Solution; generated checks call that stable class name.
     return $$"""
+        using System.Diagnostics;
         using System.Text.Json;
 
         public static class Solution
@@ -104,6 +105,8 @@ static string BuildRunnerSource(string userCode, string testCalls)
 
         internal static class Runner
         {
+            private const int BenchmarkIterations = 100;
+
             private static void Main()
             {
                 try
@@ -120,11 +123,31 @@ static string BuildRunnerSource(string userCode, string testCalls)
 
             private static void Check<T>(
                 List<object> results,
-                T actual,
-                T expected,
+                Func<T> runUserSolution,
+                Func<T> runReferenceSolution,
                 int caseNumber,
                 bool unordered = false)
             {
+                // Warm up both methods once so JIT startup does not dominate the measurement.
+                runUserSolution();
+                runReferenceSolution();
+
+                var referenceStart = Stopwatch.GetTimestamp();
+                T expected = default!;
+                for (var iteration = 0; iteration < BenchmarkIterations; iteration++)
+                {
+                    expected = runReferenceSolution();
+                }
+                var referenceTicks = Stopwatch.GetTimestamp() - referenceStart;
+
+                var userStart = Stopwatch.GetTimestamp();
+                T actual = default!;
+                for (var iteration = 0; iteration < BenchmarkIterations; iteration++)
+                {
+                    actual = runUserSolution();
+                }
+                var userTicks = Stopwatch.GetTimestamp() - userStart;
+
                 if (unordered && actual is int[] actualValues && expected is int[] expectedValues)
                 {
                     Array.Sort(actualValues);
@@ -143,9 +166,39 @@ static string BuildRunnerSource(string userCode, string testCalls)
                     ok = passed,
                     label = $"Проверка {caseNumber}",
                     detail,
-                    actual = actualJson
+                    actual = actualJson,
+                    userMicroseconds = ToMicroseconds(userTicks),
+                    referenceMicroseconds = ToMicroseconds(referenceTicks)
                 });
             }
+
+            private static double ToMicroseconds(long ticks) =>
+                ticks * 1_000_000d / Stopwatch.Frequency / BenchmarkIterations;
+
+            private static int[] ReferenceTwoSum(int[] numbers, int target)
+            {
+                for (var first = 0; first < numbers.Length; first++)
+                {
+                    for (var second = first + 1; second < numbers.Length; second++)
+                    {
+                        if (numbers[first] + numbers[second] == target) return [first, second];
+                    }
+                }
+                return [];
+            }
+
+            private static string ReferenceReverseString(string text) =>
+                new string(text.Reverse().ToArray());
+
+            private static string ReferenceEvenOrOdd(int number) =>
+                number % 2 == 0 ? "Even" : "Odd";
+
+            private static int ReferenceFindLargest(int[] numbers) => numbers.Max();
+
+            private static int ReferenceCountVowels(string text) =>
+                text.Count(character => "aeiouAEIOU".Contains(character));
+
+            private static int ReferenceSumArray(int[] numbers) => numbers.Sum();
         }
         """;
 }
@@ -283,7 +336,13 @@ sealed record TestCaseDescription(
     string? Text = null,
     int? Number = null);
 
-sealed record TestResult(bool Ok, string Label, string Detail, string Actual);
+sealed record TestResult(
+    bool Ok,
+    string Label,
+    string Detail,
+    string Actual,
+    double UserMicroseconds,
+    double ReferenceMicroseconds);
 
 sealed record RunResponse(List<TestResult> Cases, string? Error)
 {
@@ -551,16 +610,14 @@ static class ExerciseCatalog
             testCase.Target,
             testCase.Text,
             testCase.Number);
-        var expected = GetExpectedValue(taskId, input);
-
         return taskId switch
         {
-            "two-sum" => $"Check(results, Solution.TwoSum({FormatArray(RequireNumbers(input))}, {RequireTarget(input)}), {FormatArray((int[])expected)}, {caseNumber}, unordered: true);",
-            "reverse-string" => $"Check(results, Solution.ReverseString({JsonSerializer.Serialize(RequireText(input))}), {JsonSerializer.Serialize((string)expected)}, {caseNumber});",
-            "even-or-odd" => $"Check(results, Solution.EvenOrOdd({RequireNumber(input)}), {JsonSerializer.Serialize((string)expected)}, {caseNumber});",
-            "find-the-largest" => $"Check(results, Solution.FindLargest({FormatArray(RequireNumbers(input))}), {(int)expected}, {caseNumber});",
-            "count-vowels" => $"Check(results, Solution.CountVowels({JsonSerializer.Serialize(RequireText(input))}), {(int)expected}, {caseNumber});",
-            "sum-an-array" => $"Check(results, Solution.SumArray({FormatArray(RequireNumbers(input))}), {(int)expected}, {caseNumber});",
+            "two-sum" => $"Check(results, () => Solution.TwoSum({FormatArray(RequireNumbers(input))}, {RequireTarget(input)}), () => ReferenceTwoSum({FormatArray(RequireNumbers(input))}, {RequireTarget(input)}), {caseNumber}, unordered: true);",
+            "reverse-string" => $"Check(results, () => Solution.ReverseString({JsonSerializer.Serialize(RequireText(input))}), () => ReferenceReverseString({JsonSerializer.Serialize(RequireText(input))}), {caseNumber});",
+            "even-or-odd" => $"Check(results, () => Solution.EvenOrOdd({RequireNumber(input)}), () => ReferenceEvenOrOdd({RequireNumber(input)}), {caseNumber});",
+            "find-the-largest" => $"Check(results, () => Solution.FindLargest({FormatArray(RequireNumbers(input))}), () => ReferenceFindLargest({FormatArray(RequireNumbers(input))}), {caseNumber});",
+            "count-vowels" => $"Check(results, () => Solution.CountVowels({JsonSerializer.Serialize(RequireText(input))}), () => ReferenceCountVowels({JsonSerializer.Serialize(RequireText(input))}), {caseNumber});",
+            "sum-an-array" => $"Check(results, () => Solution.SumArray({FormatArray(RequireNumbers(input))}), () => ReferenceSumArray({FormatArray(RequireNumbers(input))}), {caseNumber});",
             _ => throw new InvalidOperationException("Неизвестный тип задания.")
         };
     }
