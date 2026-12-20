@@ -151,7 +151,8 @@
         const result = results[index];
         const row = document.createElement("tr");
         row.className = result ? (result.ok ? "passed" : "failed") : "pending";
-        const values = [String(index + 1), testCase.input, testCase.expected, result?.actual || "—"];
+        const expected = result?.expected ?? testCase.expected ?? "Скрыт до проверки";
+        const values = [String(index + 1), testCase.input, expected, result?.actual || "—"];
 
         values.forEach((value, valueIndex) => {
           const cell = document.createElement("td");

@@ -168,6 +168,7 @@ static string BuildRunnerSource(string userCode, string testCalls)
                     label = $"Проверка {caseNumber}",
                     detail,
                     actual = actualJson,
+                    expected = expectedJson,
                     userMicroseconds = ToMicroseconds(userTicks),
                     referenceMicroseconds = ToMicroseconds(referenceTicks)
                 });
@@ -331,7 +332,7 @@ sealed record TestCaseInput(
 
 sealed record TestCaseDescription(
     string Input,
-    string Expected,
+    string? Expected,
     int[]? Numbers = null,
     int? Target = null,
     string? Text = null,
@@ -342,6 +343,7 @@ sealed record TestResult(
     [property: JsonPropertyName("label")] string Label,
     [property: JsonPropertyName("detail")] string Detail,
     [property: JsonPropertyName("actual")] string Actual,
+    [property: JsonPropertyName("expected")] string Expected,
     [property: JsonPropertyName("userMicroseconds")] double UserMicroseconds,
     [property: JsonPropertyName("referenceMicroseconds")] double ReferenceMicroseconds);
 
@@ -504,9 +506,11 @@ static class ExerciseCatalog
         var inputs = exercise.BaseCases.Concat(CreateRandomCases(exercise.Id));
 
         return inputs
-            .Select(input => new TestCaseDescription(
+            .Select((input, index) => new TestCaseDescription(
                 input.Display,
-                JsonSerializer.Serialize(GetExpectedValue(exercise.Id, input)),
+                index < exercise.BaseCases.Length
+                    ? JsonSerializer.Serialize(GetExpectedValue(exercise.Id, input))
+                    : null,
                 input.Numbers,
                 input.Target,
                 input.Text,
