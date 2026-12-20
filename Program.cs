@@ -20,6 +20,7 @@ static IEnumerable<TaskSummary> GetTaskSummaries()
         exercise.Example,
         exercise.Output,
         exercise.Starter,
+        exercise.TestCases,
         exercise.Order));
 }
 
@@ -259,7 +260,11 @@ sealed record TaskSummary(
     string Example,
     string Output,
     string Starter,
+    TestCaseDescription[] TestCases,
     int Order);
+
+// The screen shows these values before running; their order matches the calls in TestCalls.
+sealed record TestCaseDescription(string Input, string Expected);
 
 sealed record TestResult(bool Ok, string Label, string Detail);
 
@@ -276,6 +281,7 @@ sealed record PracticeExercise(
     string Example,
     string Output,
     string Starter,
+    TestCaseDescription[] TestCases,
     int Order,
     string TestCalls);
 
@@ -298,6 +304,12 @@ static class ExerciseCatalog
                     return [];
                 }
                 """,
+            TestCases:
+            [
+                new("nums = [2, 7, 11, 15], target = 9", "[0, 1]"),
+                new("nums = [3, 2, 4], target = 6", "[1, 2]"),
+                new("nums = [3, 3], target = 6", "[0, 1]")
+            ],
             Order: 1,
             TestCalls: """
                 Check(results, Solution.TwoSum([2, 7, 11, 15], 9), new[] { 0, 1 }, 1, unordered: true);
@@ -319,6 +331,12 @@ static class ExerciseCatalog
                     return "";
                 }
                 """,
+            TestCases:
+            [
+                new("text = \"hello\"", "\"olleh\""),
+                new("text = \"a b!\"", "\"!b a\""),
+                new("text = \"\"", "\"\"")
+            ],
             Order: 2,
             TestCalls: """
                 Check(results, Solution.ReverseString("hello"), "olleh", 1);
@@ -340,6 +358,12 @@ static class ExerciseCatalog
                     return "";
                 }
                 """,
+            TestCases:
+            [
+                new("number = 7", "\"Odd\""),
+                new("number = 0", "\"Even\""),
+                new("number = -4", "\"Even\"")
+            ],
             Order: 3,
             TestCalls: """
                 Check(results, Solution.EvenOrOdd(7), "Odd", 1);
@@ -361,6 +385,12 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
+            TestCases:
+            [
+                new("nums = [3, 9, 2, 7]", "9"),
+                new("nums = [-8, -3, -20]", "-3"),
+                new("nums = [4]", "4")
+            ],
             Order: 4,
             TestCalls: """
                 Check(results, Solution.FindLargest([3, 9, 2, 7]), 9, 1);
@@ -382,6 +412,12 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
+            TestCases:
+            [
+                new("text = \"Hello\"", "2"),
+                new("text = \"AEIOU\"", "5"),
+                new("text = \"rhythm\"", "0")
+            ],
             Order: 5,
             TestCalls: """
                 Check(results, Solution.CountVowels("Hello"), 2, 1);
@@ -403,6 +439,12 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
+            TestCases:
+            [
+                new("nums = [1, 2, 3]", "6"),
+                new("nums = []", "0"),
+                new("nums = [-2, 3, -1]", "0")
+            ],
             Order: 6,
             TestCalls: """
                 Check(results, Solution.SumArray([1, 2, 3]), 6, 1);
