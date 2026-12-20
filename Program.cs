@@ -129,16 +129,19 @@ static string BuildRunnerSource(string userCode, string testCalls)
                     Array.Sort(expectedValues);
                 }
 
-                var passed = JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected);
+                var actualJson = JsonSerializer.Serialize(actual);
+                var expectedJson = JsonSerializer.Serialize(expected);
+                var passed = actualJson == expectedJson;
                 var detail = passed
                     ? "Пройдено"
-                    : $"Ожидалось {JsonSerializer.Serialize(expected)}, получено {JsonSerializer.Serialize(actual)}.";
+                    : $"Ожидалось {expectedJson}, получено {actualJson}.";
 
                 results.Add(new
                 {
                     ok = passed,
                     label = $"Проверка {caseNumber}",
-                    detail
+                    detail,
+                    actual = actualJson
                 });
             }
         }
@@ -266,7 +269,7 @@ sealed record TaskSummary(
 // The screen shows these values before running; their order matches the calls in TestCalls.
 sealed record TestCaseDescription(string Input, string Expected);
 
-sealed record TestResult(bool Ok, string Label, string Detail);
+sealed record TestResult(bool Ok, string Label, string Detail, string Actual);
 
 sealed record RunResponse(List<TestResult> Cases, string? Error)
 {
