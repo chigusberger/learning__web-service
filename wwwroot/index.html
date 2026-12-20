@@ -26,10 +26,10 @@
     .sample div { padding: 12px; border-radius: 6px; background: #10151b; white-space: pre-wrap; overflow-wrap: anywhere; }
     .sample span { display: block; margin-bottom: 4px; color: #a6b3c0; font-size: 12px; }
     .test-table-wrap { margin-top: 12px; overflow-x: auto; }
-    .test-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
-    .test-table caption { padding: 0 0 10px; color: #a6b3c0; text-align: left; }
+    .test-table { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+    .test-table caption { padding: 0 0 12px; color: #a6b3c0; text-align: left; line-height: 1.5; }
     .test-table th, .test-table td { padding: 10px; border: 1px solid #303a45; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-    .test-table th:first-child, .test-table td:first-child { width: 72px; min-width: 72px; white-space: nowrap; }
+    .test-table th:first-child, .test-table td:first-child { white-space: nowrap; text-align: center; }
     .test-table th { background: #10151b; color: #c5d0da; font-weight: 600; }
     .test-table code { color: #82e2b9; white-space: pre-wrap; }
     .test-table .pending td { background: #10151b; }
@@ -110,6 +110,14 @@
       const list = document.querySelector("#test-cases");
       const table = document.createElement("table");
       table.className = "test-table";
+
+      const columns = document.createElement("colgroup");
+      for (const width of ["9%", "43%", "24%", "24%"]) {
+        const column = document.createElement("col");
+        column.style.width = width;
+        columns.append(column);
+      }
+      table.append(columns);
 
       const caption = document.createElement("caption");
       caption.textContent = `3 базовых и ${Math.max(0, testCases.length - 3)} случайных тестов для текущего задания.`;
