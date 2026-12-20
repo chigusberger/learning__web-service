@@ -1,7 +1,6 @@
 const app = document.querySelector("#app");
-const lessons = window.COURSE_LESSONS;
 
-// Keep the current screen state in one place so each page can be redrawn consistently.
+// The app keeps only task-list and editor state. Exercise text comes from the C# API.
 const state = {
   tasks: [],
   route: window.location.hash.slice(1) || "tasks",
@@ -10,15 +9,14 @@ const state = {
   output: null,
   isRunning: false,
   searchText: "",
-  selectedLesson: 0,
 };
 
 function readStoredValue(key, fallback) {
   try {
-    const value = window.localStorage.getItem(key);
-    return value === null ? fallback : JSON.parse(value);
+    const storedValue = window.localStorage.getItem(key);
+    return storedValue === null ? fallback : JSON.parse(storedValue);
   } catch {
-    // A manually edited or outdated browser value should not prevent the app from opening.
+    // Ignore damaged local data so an old browser value cannot block the app.
     return fallback;
   }
 }
@@ -39,31 +37,9 @@ function escapeHtml(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => replacements[character]);
 }
 
-function updateNavigation() {
-  const selectedSection =
-    state.route === "course" || state.route.startsWith("practice-")
-      ? "course"
-      : "tasks";
-
-  document.querySelectorAll("[data-nav]").forEach((link) => {
-    link.classList.toggle("active", link.dataset.nav === selectedSection);
-  });
-}
-
 function render() {
-  updateNavigation();
-
-  if (state.route === "course") {
-    window.renderCoursePage();
-    return;
-  }
-
-  if (state.route.startsWith("practice-")) {
-    window.renderPracticePage();
-    return;
-  }
-
   const selectedTask = state.tasks.find((task) => task.id === state.route);
+
   if (selectedTask) {
     renderTask(selectedTask);
     return;
@@ -100,14 +76,14 @@ function renderTaskList() {
     })
     .join("");
 
-  const emptyMessage = matchingTasks.length
+  const taskList = matchingTasks.length
     ? `<ul class="task-list">${taskRows}</ul>`
-    : '<p class="empty-state">Задач не найдено. Попробуйте изменить запрос.</p>';
+    : '<p class="empty-state" role="status">Задач не найдено. Попробуйте изменить запрос.</p>';
 
   app.innerHTML = `
     <p class="eyebrow">Практика C#</p>
     <h1 class="hero-title">Выберите задачу</h1>
-    <p class="subtle">Решайте упражнения, запускайте проверки и постепенно собирайте свой веб-проект.</p>
+    <p class="subtle">Решайте упражнения и проверяйте результат прямо в редакторе.</p>
     <section class="panel task-library">
       <div class="task-toolbar">
         <strong>Упражнения <span class="subtle">${matchingTasks.length} / ${state.tasks.length}</span></strong>
@@ -120,18 +96,15 @@ function renderTaskList() {
           value="${escapeHtml(state.searchText)}"
         >
       </div>
-      ${emptyMessage}
+      ${taskList}
     </section>
-    <p class="subtle">
-      Решено: ${state.completedTasks.length} из ${state.tasks.length}.
-      <a class="accent" href="#course">Открыть учебный курс →</a>
-    </p>`;
+    <p class="subtle">Решено: ${state.completedTasks.length} из ${state.tasks.length}.</p>`;
 
   document.querySelector("#search").addEventListener("input", (event) => {
     state.searchText = event.target.value;
     renderTaskList();
 
-    // Redrawing the filtered list replaces the input element, so restore its focus and caret.
+    // Filtering redraws the list, so return focus to the replacement search field.
     const searchInput = document.querySelector("#search");
     searchInput.focus();
     searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length);
@@ -171,57 +144,7 @@ function renderTask(task) {
     </div>
     <p class="subtle"><kbd class="kbd">Ctrl / ⌘</kbd> + <kbd class="kbd">Enter</kbd> — запустить код</p>`;
 
-  const editor = document.querySelector("#editor");
-  const lineNumbers = document.querySelector("#gutter");
-
-  function updateEditorPosition() {
-    const linesBeforeCaret = editor.value.slice(0, editor.selectionStart).split("\n");
-    lineNumbers.textContent = editor.value
-      .split("\n")
-      .map((_, index) => index + 1)
-      .join("\n");
-    lineNumbers.scrollTop = editor.scrollTop;
-    document.querySelector("#cursor").textContent = `Строка ${linesBeforeCaret.length}`;
-  }
-
-  editor.addEventListener("input", () => {
-    state.drafts[task.id] = editor.value;
-    saveStoredValue("drafts", state.drafts);
-    updateEditorPosition();
-  });
-  editor.addEventListener("scroll", updateEditorPosition);
-  editor.addEventListener("click", updateEditorPosition);
-  editor.addEventListener("keyup", updateEditorPosition);
-  editor.addEventListener("keydown", (event) => {
-    if (event.key === "Tab") {
-      // Insert spaces instead of moving focus out of the editor.
-      event.preventDefault();
-      editor.setRangeText("    ", editor.selectionStart, editor.selectionEnd, "end");
-      editor.dispatchEvent(new Event("input"));
-    }
-
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      runTask(task, editor.value);
-    }
-  });
-  updateEditorPosition();
-
-  document.querySelector("#run").addEventListener("click", () => {
-    runTask(task, editor.value);
-  });
-
-  document.querySelector("#reset").addEventListener("click", () => {
-    state.drafts[task.id] = task.starter;
-    state.output = null;
-    saveStoredValue("drafts", state.drafts);
-    renderTask(task);
-  });
-
-  document.querySelector("#clear").addEventListener("click", () => {
-    state.output = null;
-    renderTask(task);
-  });
+  connectEditor(task);
 }
 
 function renderDescription(task) {
@@ -288,6 +211,59 @@ function renderResult(result) {
   return `<strong>${passedTests} из ${result.cases.length} проверок пройдено</strong>${testRows}`;
 }
 
+function connectEditor(task) {
+  const editor = document.querySelector("#editor");
+  const lineNumbers = document.querySelector("#gutter");
+
+  function updateEditorPosition() {
+    const linesBeforeCaret = editor.value.slice(0, editor.selectionStart).split("\n");
+    lineNumbers.textContent = editor.value
+      .split("\n")
+      .map((_, index) => index + 1)
+      .join("\n");
+    lineNumbers.scrollTop = editor.scrollTop;
+    document.querySelector("#cursor").textContent = `Строка ${linesBeforeCaret.length}`;
+  }
+
+  editor.addEventListener("input", () => {
+    state.drafts[task.id] = editor.value;
+    saveStoredValue("drafts", state.drafts);
+    updateEditorPosition();
+  });
+  editor.addEventListener("scroll", updateEditorPosition);
+  editor.addEventListener("click", updateEditorPosition);
+  editor.addEventListener("keyup", updateEditorPosition);
+  editor.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
+      // Keep Tab inside the code editor by inserting indentation spaces.
+      event.preventDefault();
+      editor.setRangeText("    ", editor.selectionStart, editor.selectionEnd, "end");
+      editor.dispatchEvent(new Event("input"));
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      runTask(task, editor.value);
+    }
+  });
+
+  updateEditorPosition();
+
+  document.querySelector("#run").addEventListener("click", () => {
+    runTask(task, editor.value);
+  });
+  document.querySelector("#reset").addEventListener("click", () => {
+    state.drafts[task.id] = task.starter;
+    state.output = null;
+    saveStoredValue("drafts", state.drafts);
+    renderTask(task);
+  });
+  document.querySelector("#clear").addEventListener("click", () => {
+    state.output = null;
+    renderTask(task);
+  });
+}
+
 async function runTask(task, code) {
   if (state.isRunning) return;
 
@@ -316,7 +292,8 @@ async function runTask(task, code) {
     };
   } finally {
     state.isRunning = false;
-    // Keep the user's current page if they navigated away while the code was running.
+
+    // If the user navigated away during a run, keep the page they chose open.
     if (state.route === task.id) {
       renderTask(task);
     } else {
@@ -335,12 +312,10 @@ function saveCompletionIfSuccessful(taskId, result) {
   saveStoredValue("done", state.completedTasks);
 }
 
-function synchronizeRoute() {
+window.addEventListener("hashchange", () => {
   state.route = window.location.hash.slice(1) || "tasks";
   render();
-}
-
-window.addEventListener("hashchange", synchronizeRoute);
+});
 
 fetch("/api/tasks")
   .then((response) => {
