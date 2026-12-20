@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
@@ -337,12 +338,12 @@ sealed record TestCaseDescription(
     int? Number = null);
 
 sealed record TestResult(
-    bool Ok,
-    string Label,
-    string Detail,
-    string Actual,
-    double UserMicroseconds,
-    double ReferenceMicroseconds);
+    [property: JsonPropertyName("ok")] bool Ok,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("detail")] string Detail,
+    [property: JsonPropertyName("actual")] string Actual,
+    [property: JsonPropertyName("userMicroseconds")] double UserMicroseconds,
+    [property: JsonPropertyName("referenceMicroseconds")] double ReferenceMicroseconds);
 
 sealed record RunResponse(List<TestResult> Cases, string? Error)
 {

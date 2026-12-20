@@ -79,6 +79,7 @@
               <div class="speed-row"><span>Эталонный алгоритм</span><strong id="reference-time">—</strong></div>
               <div class="speed-row"><span>Полный запуск с компиляцией</span><strong id="run-time">—</strong></div>
               <small>Среднее время одного вызова по 100 повторам каждого теста после прогрева.</small>
+              <small>Замеры алгоритмов появляются после успешной проверки; полный запуск также включает компиляцию.</small>
             </div>
           </div>
         </section>
@@ -184,7 +185,7 @@
         resultBox.textContent = result.error;
         resultBox.className = "bad";
         renderTestCases(task.testCases);
-        resetPerformance();
+        markPerformanceUnavailable();
         return;
       }
 
@@ -202,6 +203,11 @@
       document.querySelector("#user-time").textContent = "—";
       document.querySelector("#reference-time").textContent = "—";
       document.querySelector("#run-time").textContent = "—";
+    }
+
+    function markPerformanceUnavailable() {
+      document.querySelector("#user-time").textContent = "Нет данных";
+      document.querySelector("#reference-time").textContent = "Нет данных";
     }
 
     function startRunTimer() {
@@ -222,7 +228,7 @@
 
     function showPerformance(results) {
       if (!results.length) {
-        resetPerformance();
+        markPerformanceUnavailable();
         return;
       }
 
@@ -230,7 +236,7 @@
         const pascalName = propertyName[0].toUpperCase() + propertyName.slice(1);
         const values = results
           .map(result => result[propertyName] ?? result[pascalName])
-          .filter(value => typeof value === "number" && Number.isFinite(value));
+          .filter(value => typeof value === "number" && Number.isFinite(value) && value > 0);
         return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
       };
 
@@ -239,7 +245,7 @@
     }
 
     function formatTime(microseconds) {
-      if (!Number.isFinite(microseconds)) return "—";
+      if (!Number.isFinite(microseconds)) return "Нет данных";
       if (microseconds < 1) return `${(microseconds * 1000).toFixed(1)} нс`;
       if (microseconds < 1000) return `${microseconds.toFixed(2)} мкс`;
       return `${(microseconds / 1000).toFixed(2)} мс`;
