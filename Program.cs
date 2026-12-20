@@ -221,7 +221,10 @@ static RunResponse ParseRunnerOutput(string standardOutput, string standardError
     var resultLine = FindPrefixedLine(standardOutput, "RESULT:");
     if (resultLine is not null)
     {
-        var cases = JsonSerializer.Deserialize<List<TestResult>>(resultLine["RESULT:".Length..]);
+        // The temporary runner emits camelCase JSON; use web defaults to map it to C# properties.
+        var cases = JsonSerializer.Deserialize<List<TestResult>>(
+            resultLine["RESULT:".Length..],
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return new RunResponse(cases ?? [], null);
     }
 
