@@ -77,6 +77,7 @@
               <h3>Время выполнения</h3>
               <div class="speed-row"><span>Пользовательский алгоритм</span><strong id="user-time">—</strong></div>
               <div class="speed-row"><span>Эталонный алгоритм</span><strong id="reference-time">—</strong></div>
+              <div class="speed-row"><span>Полный запуск с компиляцией</span><strong id="run-time">—</strong></div>
               <small>Среднее время одного вызова по 100 повторам каждого теста после прогрева.</small>
             </div>
           </div>
@@ -104,6 +105,8 @@
     const runButton = document.querySelector("#run");
     const resultBox = document.querySelector("#result");
     let tasks = [];
+    let runTimerId = null;
+    let runStartedAt = 0;
 
     function showTask(task) {
       document.querySelector("#task-title").textContent = task.title;
@@ -194,8 +197,27 @@
     }
 
     function resetPerformance() {
+      if (runTimerId !== null) clearInterval(runTimerId);
+      runTimerId = null;
       document.querySelector("#user-time").textContent = "—";
       document.querySelector("#reference-time").textContent = "—";
+      document.querySelector("#run-time").textContent = "—";
+    }
+
+    function startRunTimer() {
+      runStartedAt = performance.now();
+      const update = () => {
+        document.querySelector("#run-time").textContent = formatTime((performance.now() - runStartedAt) * 1000);
+      };
+
+      update();
+      runTimerId = setInterval(update, 50);
+    }
+
+    function stopRunTimer() {
+      if (runTimerId !== null) clearInterval(runTimerId);
+      runTimerId = null;
+      document.querySelector("#run-time").textContent = formatTime((performance.now() - runStartedAt) * 1000);
     }
 
     function showPerformance(results) {
@@ -236,7 +258,7 @@
       runButton.textContent = "Запуск…";
       resultBox.textContent = "Компиляция и проверка кода…";
       resultBox.className = "muted";
-      resetPerformance();
+      startRunTimer();
       try {
         const response = await fetch("/api/run", {
           method: "POST",
@@ -250,6 +272,7 @@
         resultBox.textContent = error.message || "Не удалось связаться с сервером.";
         resultBox.className = "bad";
       } finally {
+        stopRunTimer();
         runButton.disabled = false;
         picker.disabled = false;
         runButton.textContent = "Запустить и проверить";
