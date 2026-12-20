@@ -25,6 +25,12 @@
     .sample { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
     .sample div { padding: 12px; border-radius: 6px; background: #10151b; white-space: pre-wrap; overflow-wrap: anywhere; }
     .sample span { display: block; margin-bottom: 4px; color: #a6b3c0; font-size: 12px; }
+    .test-cases { display: grid; gap: 10px; margin-top: 12px; }
+    .test-case { padding: 12px; border: 1px solid #303a45; border-radius: 6px; background: #10151b; }
+    .test-case-title { margin-bottom: 8px; font-weight: 600; }
+    .test-value { margin-top: 5px; color: #c5d0da; overflow-wrap: anywhere; }
+    .test-value code { color: #82e2b9; }
+    .test-status { margin-top: 9px; font-size: 14px; }
     textarea { display: block; width: 100%; min-height: 390px; padding: 16px; resize: vertical; border: 0; outline: 0; background: #10151b; color: #e8edf2; font: 14px/1.6 Consolas, monospace; tab-size: 4; }
     .actions { display: flex; align-items: center; gap: 12px; padding: 12px; }
     button { padding: 9px 16px; border: 0; border-radius: 6px; background: #82e2b9; color: #102019; font-weight: 700; cursor: pointer; }
@@ -57,6 +63,8 @@
               <div><span>Пример ввода</span><code id="task-example"></code></div>
               <div><span>Ожидаемый вывод</span><code id="task-output"></code></div>
             </div>
+            <h3>Тестовые случаи</h3>
+            <div id="test-cases" class="test-cases"></div>
           </div>
         </section>
         <section>
@@ -85,13 +93,52 @@
       document.querySelector("#task-note").textContent = task.note || "";
       document.querySelector("#task-example").textContent = task.example;
       document.querySelector("#task-output").textContent = task.output;
+      renderTestCases(task.testCases);
       codeEditor.value = task.starter;
       resultBox.textContent = "Запустите код, чтобы увидеть результат.";
       resultBox.className = "muted";
       taskArea.hidden = false;
     }
 
-    function showResult(result) {
+    function renderTestCases(testCases, results = []) {
+      const list = document.querySelector("#test-cases");
+      list.replaceChildren();
+
+      testCases.forEach((testCase, index) => {
+        const card = document.createElement("article");
+        card.className = "test-case";
+
+        const title = document.createElement("div");
+        title.className = "test-case-title";
+        title.textContent = `Проверка ${index + 1}`;
+
+        const input = document.createElement("div");
+        input.className = "test-value";
+        input.append("Входные значения: ");
+        const inputCode = document.createElement("code");
+        inputCode.textContent = testCase.input;
+        input.append(inputCode);
+
+        const expected = document.createElement("div");
+        expected.className = "test-value";
+        expected.append("Ожидаемый ответ: ");
+        const expectedCode = document.createElement("code");
+        expectedCode.textContent = testCase.expected;
+        expected.append(expectedCode);
+
+        const status = document.createElement("div");
+        const result = results[index];
+        status.className = `test-status ${result ? (result.ok ? "ok" : "bad") : "muted"}`;
+        status.textContent = result
+          ? (result.ok ? "Пройдена" : `Не пройдена: ${result.detail}`)
+          : "Ожидает запуска";
+
+        card.append(title, input, expected, status);
+        list.append(card);
+      });
+    }
+
+    function showResult(task, result) {
       resultBox.replaceChildren();
       resultBox.className = "";
       if (result.error) {
@@ -102,14 +149,9 @@
 
       const passed = result.cases.filter(test => test.ok).length;
       const heading = document.createElement("p");
-      heading.textContent = `${passed} из ${result.cases.length} проверок пройдено`;
+      heading.textContent = `${passed} из ${task.testCases.length} проверок пройдено`;
       resultBox.append(heading);
-      for (const test of result.cases) {
-        const row = document.createElement("div");
-        row.className = `case ${test.ok ? "ok" : "bad"}`;
-        row.textContent = `${test.label}: ${test.detail}`;
-        resultBox.append(row);
-      }
+      renderTestCases(task.testCases, result.cases);
     }
 
     picker.addEventListener("change", () => {
@@ -121,6 +163,7 @@
       const task = tasks.find(item => item.id === picker.value);
       if (!task) return;
       runButton.disabled = true;
+      picker.disabled = true;
       runButton.textContent = "Запуск…";
       resultBox.textContent = "Компиляция и проверка кода…";
       resultBox.className = "muted";
@@ -132,12 +175,13 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Не удалось выполнить проверку.");
-        showResult(result);
+        showResult(task, result);
       } catch (error) {
         resultBox.textContent = error.message || "Не удалось связаться с сервером.";
         resultBox.className = "bad";
       } finally {
         runButton.disabled = false;
+        picker.disabled = false;
         runButton.textContent = "Запустить и проверить";
       }
     });
