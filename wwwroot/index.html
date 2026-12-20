@@ -1,35 +1,166 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0e1319">
-    <title>Codepad · Практика C#</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    >
-    <link rel="stylesheet" href="/styles.css">
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="topbar-inner">
-        <a href="#tasks" class="brand">
-          <span class="brand-mark">&lt;/&gt;</span>
-          <span>Codepad<span class="accent">.</span></span>
-        </a>
-
-        <nav class="topnav" aria-label="Главная навигация">
-          <a href="#tasks" data-nav="tasks">Задачи</a>
-        </nav>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Практика C#</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #10151b; color: #e8edf2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 18px max(20px, calc((100% - 1120px) / 2)); border-bottom: 1px solid #303a45; background: #171e26; }
+    header strong { color: #82e2b9; font-size: 19px; }
+    main { max-width: 1120px; margin: 32px auto; padding: 0 20px; }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    h2 { margin: 0; font-size: 18px; }
+    p { margin: 10px 0; }
+    .muted, .hint { color: #a6b3c0; }
+    .picker { display: flex; align-items: center; gap: 12px; margin: 24px 0; }
+    select, textarea, button { font: inherit; }
+    select { min-width: 240px; padding: 10px 12px; border: 1px solid #3b4855; border-radius: 6px; background: #171e26; color: inherit; }
+    .layout { display: grid; grid-template-columns: 1fr 1.1fr; gap: 18px; align-items: start; }
+    section { overflow: hidden; border: 1px solid #303a45; border-radius: 8px; background: #171e26; }
+    .section-head { padding: 12px 16px; border-bottom: 1px solid #303a45; font-weight: 600; }
+    .content { padding: 18px; }
+    .sample { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .sample div { padding: 12px; border-radius: 6px; background: #10151b; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .sample span { display: block; margin-bottom: 4px; color: #a6b3c0; font-size: 12px; }
+    textarea { display: block; width: 100%; min-height: 390px; padding: 16px; resize: vertical; border: 0; outline: 0; background: #10151b; color: #e8edf2; font: 14px/1.6 Consolas, monospace; tab-size: 4; }
+    .actions { display: flex; align-items: center; gap: 12px; padding: 12px; }
+    button { padding: 9px 16px; border: 0; border-radius: 6px; background: #82e2b9; color: #102019; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { min-height: 80px; padding: 16px; }
+    .case { padding: 9px 0; border-top: 1px solid #303a45; }
+    .ok { color: #82e2b9; }
+    .bad { color: #ff9f9f; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .picker { align-items: stretch; flex-direction: column; } select { width: 100%; } textarea { min-height: 300px; } }
+  </style>
+</head>
+<body>
+  <header><strong>&lt;/&gt; Практика C#</strong></header>
+  <main>
+    <h1>Задачи и редактор</h1>
+    <p class="muted">Выберите упражнение, напишите решение и запустите проверки.</p>
+    <div class="picker">
+      <label for="task-picker">Задание</label>
+      <select id="task-picker" disabled><option>Загрузка…</option></select>
+    </div>
+    <div id="task-area" hidden>
+      <div class="layout">
+        <section>
+          <div class="section-head">Условие</div>
+          <div class="content">
+            <h2 id="task-title"></h2>
+            <p id="task-description"></p>
+            <p id="task-note" class="muted"></p>
+            <div class="sample">
+              <div><span>Пример ввода</span><code id="task-example"></code></div>
+              <div><span>Ожидаемый вывод</span><code id="task-output"></code></div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <div class="section-head">Код на C#</div>
+          <textarea id="code" spellcheck="false" aria-label="Код решения"></textarea>
+          <div class="actions"><button id="run">Запустить и проверить</button><span id="status" class="hint"></span></div>
+        </section>
       </div>
-    </header>
+      <section style="margin-top:18px">
+        <div class="section-head">Результат проверки</div>
+        <div id="result" class="muted">Запустите код, чтобы увидеть результат.</div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const picker = document.querySelector("#task-picker");
+    const taskArea = document.querySelector("#task-area");
+    const codeEditor = document.querySelector("#code");
+    const runButton = document.querySelector("#run");
+    const resultBox = document.querySelector("#result");
+    let tasks = [];
 
-    <main id="app" class="page"></main>
-    <footer class="footer">Учебный проект · C# + ASP.NET Core + HTML/CSS</footer>
+    function showTask(task) {
+      document.querySelector("#task-title").textContent = task.title;
+      document.querySelector("#task-description").textContent = task.description;
+      document.querySelector("#task-note").textContent = task.note || "";
+      document.querySelector("#task-example").textContent = task.example;
+      document.querySelector("#task-output").textContent = task.output;
+      codeEditor.value = task.starter;
+      resultBox.textContent = "Запустите код, чтобы увидеть результат.";
+      resultBox.className = "muted";
+      taskArea.hidden = false;
+    }
 
-    <script src="/app.js" defer></script>
-  </body>
+    function showResult(result) {
+      resultBox.replaceChildren();
+      resultBox.className = "";
+      if (result.error) {
+        resultBox.textContent = result.error;
+        resultBox.className = "bad";
+        return;
+      }
+
+      const passed = result.cases.filter(test => test.ok).length;
+      const heading = document.createElement("p");
+      heading.textContent = `${passed} из ${result.cases.length} проверок пройдено`;
+      resultBox.append(heading);
+      for (const test of result.cases) {
+        const row = document.createElement("div");
+        row.className = `case ${test.ok ? "ok" : "bad"}`;
+        row.textContent = `${test.label}: ${test.detail}`;
+        resultBox.append(row);
+      }
+    }
+
+    picker.addEventListener("change", () => {
+      const task = tasks.find(item => item.id === picker.value);
+      if (task) showTask(task);
+    });
+
+    runButton.addEventListener("click", async () => {
+      const task = tasks.find(item => item.id === picker.value);
+      if (!task) return;
+      runButton.disabled = true;
+      runButton.textContent = "Запуск…";
+      resultBox.textContent = "Компиляция и проверка кода…";
+      resultBox.className = "muted";
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: task.id, code: codeEditor.value })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Не удалось выполнить проверку.");
+        showResult(result);
+      } catch (error) {
+        resultBox.textContent = error.message || "Не удалось связаться с сервером.";
+        resultBox.className = "bad";
+      } finally {
+        runButton.disabled = false;
+        runButton.textContent = "Запустить и проверить";
+      }
+    });
+
+    fetch("/api/tasks")
+      .then(response => {
+        if (!response.ok) throw new Error("Сервер не смог загрузить задания.");
+        return response.json();
+      })
+      .then(items => {
+        tasks = items;
+        picker.replaceChildren(...tasks.map(task => {
+          const option = document.createElement("option");
+          option.value = task.id;
+          option.textContent = `${task.order}. ${task.title}`;
+          return option;
+        }));
+        picker.disabled = false;
+        if (tasks.length) showTask(tasks[0]);
+      })
+      .catch(error => {
+        picker.replaceChildren(new Option(error.message, ""));
+      });
+  </script>
+</body>
 </html>
