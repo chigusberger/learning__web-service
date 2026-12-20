@@ -20,14 +20,15 @@ static IEnumerable<TaskSummary> GetTaskSummaries()
         exercise.Example,
         exercise.Output,
         exercise.Starter,
-        exercise.TestCases,
+        ExerciseCatalog.CreateTestCases(exercise),
         exercise.Order));
 }
 
 static async Task<IResult> RunExerciseAsync(RunRequest request, CancellationToken cancellationToken)
 {
     var exercise = ExerciseCatalog.All.FirstOrDefault(item => item.Id == request.TaskId);
-    if (exercise is null || string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 20_000)
+    if (exercise is null || string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 20_000 ||
+        request.TestCases is null || request.TestCases.Length is < 3 or > 18)
     {
         return Results.BadRequest(new { error = "Проверьте выбранное задание и код решения." });
     }
@@ -38,7 +39,8 @@ static async Task<IResult> RunExerciseAsync(RunRequest request, CancellationToke
 
     try
     {
-        await WriteRunnerProjectAsync(temporaryFolder, exercise, request.Code, cancellationToken);
+        var testCalls = ExerciseCatalog.BuildTestCalls(exercise, request.TestCases);
+        await WriteRunnerProjectAsync(temporaryFolder, request.Code, testCalls, cancellationToken);
         var result = await ExecuteRunnerAsync(temporaryFolder, cancellationToken);
         return Results.Ok(result);
     }
@@ -66,8 +68,8 @@ static async Task<IResult> RunExerciseAsync(RunRequest request, CancellationToke
 
 static async Task WriteRunnerProjectAsync(
     string folder,
-    PracticeExercise exercise,
     string userCode,
+    string testCalls,
     CancellationToken cancellationToken)
 {
     const string projectFile = """
@@ -83,7 +85,7 @@ static async Task WriteRunnerProjectAsync(
 
     var projectPath = Path.Combine(folder, "Runner.csproj");
     var sourcePath = Path.Combine(folder, "Program.cs");
-    var source = BuildRunnerSource(userCode, exercise.TestCalls);
+    var source = BuildRunnerSource(userCode, testCalls);
 
     await File.WriteAllTextAsync(projectPath, projectFile, cancellationToken);
     await File.WriteAllTextAsync(sourcePath, source, cancellationToken);
@@ -253,7 +255,7 @@ static string? FindPrefixedLine(string text, string prefix)
         .LastOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal));
 }
 
-sealed record RunRequest(string TaskId, string Code);
+sealed record RunRequest(string TaskId, string Code, TestCaseDescription[]? TestCases);
 
 sealed record TaskSummary(
     string Id,
@@ -266,8 +268,20 @@ sealed record TaskSummary(
     TestCaseDescription[] TestCases,
     int Order);
 
-// The screen shows these values before running; their order matches the calls in TestCalls.
-sealed record TestCaseDescription(string Input, string Expected);
+sealed record TestCaseInput(
+    string Display,
+    int[]? Numbers = null,
+    int? Target = null,
+    string? Text = null,
+    int? Number = null);
+
+sealed record TestCaseDescription(
+    string Input,
+    string Expected,
+    int[]? Numbers = null,
+    int? Target = null,
+    string? Text = null,
+    int? Number = null);
 
 sealed record TestResult(bool Ok, string Label, string Detail, string Actual);
 
@@ -284,9 +298,8 @@ sealed record PracticeExercise(
     string Example,
     string Output,
     string Starter,
-    TestCaseDescription[] TestCases,
-    int Order,
-    string TestCalls);
+    TestCaseInput[] BaseCases,
+    int Order);
 
 static class ExerciseCatalog
 {
@@ -307,18 +320,13 @@ static class ExerciseCatalog
                     return [];
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("nums = [2, 7, 11, 15], target = 9", "[0, 1]"),
-                new("nums = [3, 2, 4], target = 6", "[1, 2]"),
-                new("nums = [3, 3], target = 6", "[0, 1]")
+                new("nums = [2, 7, 11, 15], target = 9", [2, 7, 11, 15], 9),
+                new("nums = [3, 2, 4], target = 6", [3, 2, 4], 6),
+                new("nums = [3, 3], target = 6", [3, 3], 6)
             ],
-            Order: 1,
-            TestCalls: """
-                Check(results, Solution.TwoSum([2, 7, 11, 15], 9), new[] { 0, 1 }, 1, unordered: true);
-                Check(results, Solution.TwoSum([3, 2, 4], 6), new[] { 1, 2 }, 2, unordered: true);
-                Check(results, Solution.TwoSum([3, 3], 6), new[] { 0, 1 }, 3, unordered: true);
-                """),
+            Order: 1),
         new(
             Id: "reverse-string",
             Title: "Reverse a String",
@@ -334,18 +342,13 @@ static class ExerciseCatalog
                     return "";
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("text = \"hello\"", "\"olleh\""),
-                new("text = \"a b!\"", "\"!b a\""),
-                new("text = \"\"", "\"\"")
+                new("text = \"hello\"", Text: "hello"),
+                new("text = \"a b!\"", Text: "a b!"),
+                new("text = \"\"", Text: "")
             ],
-            Order: 2,
-            TestCalls: """
-                Check(results, Solution.ReverseString("hello"), "olleh", 1);
-                Check(results, Solution.ReverseString("a b!"), "!b a", 2);
-                Check(results, Solution.ReverseString(""), "", 3);
-                """),
+            Order: 2),
         new(
             Id: "even-or-odd",
             Title: "Even or Odd",
@@ -361,18 +364,13 @@ static class ExerciseCatalog
                     return "";
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("number = 7", "\"Odd\""),
-                new("number = 0", "\"Even\""),
-                new("number = -4", "\"Even\"")
+                new("number = 7", Number: 7),
+                new("number = 0", Number: 0),
+                new("number = -4", Number: -4)
             ],
-            Order: 3,
-            TestCalls: """
-                Check(results, Solution.EvenOrOdd(7), "Odd", 1);
-                Check(results, Solution.EvenOrOdd(0), "Even", 2);
-                Check(results, Solution.EvenOrOdd(-4), "Even", 3);
-                """),
+            Order: 3),
         new(
             Id: "find-the-largest",
             Title: "Find the Largest",
@@ -388,18 +386,13 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("nums = [3, 9, 2, 7]", "9"),
-                new("nums = [-8, -3, -20]", "-3"),
-                new("nums = [4]", "4")
+                new("nums = [3, 9, 2, 7]", [3, 9, 2, 7]),
+                new("nums = [-8, -3, -20]", [-8, -3, -20]),
+                new("nums = [4]", [4])
             ],
-            Order: 4,
-            TestCalls: """
-                Check(results, Solution.FindLargest([3, 9, 2, 7]), 9, 1);
-                Check(results, Solution.FindLargest([-8, -3, -20]), -3, 2);
-                Check(results, Solution.FindLargest([4]), 4, 3);
-                """),
+            Order: 4),
         new(
             Id: "count-vowels",
             Title: "Count Vowels",
@@ -415,18 +408,13 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("text = \"Hello\"", "2"),
-                new("text = \"AEIOU\"", "5"),
-                new("text = \"rhythm\"", "0")
+                new("text = \"Hello\"", Text: "Hello"),
+                new("text = \"AEIOU\"", Text: "AEIOU"),
+                new("text = \"rhythm\"", Text: "rhythm")
             ],
-            Order: 5,
-            TestCalls: """
-                Check(results, Solution.CountVowels("Hello"), 2, 1);
-                Check(results, Solution.CountVowels("AEIOU"), 5, 2);
-                Check(results, Solution.CountVowels("rhythm"), 0, 3);
-                """),
+            Order: 5),
         new(
             Id: "sum-an-array",
             Title: "Sum an Array",
@@ -442,18 +430,166 @@ static class ExerciseCatalog
                     return 0;
                 }
                 """,
-            TestCases:
+            BaseCases:
             [
-                new("nums = [1, 2, 3]", "6"),
-                new("nums = []", "0"),
-                new("nums = [-2, 3, -1]", "0")
+                new("nums = [1, 2, 3]", [1, 2, 3]),
+                new("nums = []", []),
+                new("nums = [-2, 3, -1]", [-2, 3, -1])
             ],
-            Order: 6,
-            TestCalls: """
-                Check(results, Solution.SumArray([1, 2, 3]), 6, 1);
-                Check(results, Solution.SumArray([]), 0, 2);
-                Check(results, Solution.SumArray([-2, 3, -1]), 0, 3);
-                """)
+            Order: 6)
     ];
+
+    public static TestCaseDescription[] CreateTestCases(PracticeExercise exercise)
+    {
+        var inputs = exercise.BaseCases.Concat(CreateRandomCases(exercise.Id));
+
+        return inputs
+            .Select(input => new TestCaseDescription(
+                input.Display,
+                JsonSerializer.Serialize(GetExpectedValue(exercise.Id, input)),
+                input.Numbers,
+                input.Target,
+                input.Text,
+                input.Number))
+            .ToArray();
+    }
+
+    public static string BuildTestCalls(PracticeExercise exercise, TestCaseDescription[] testCases)
+    {
+        return string.Join(
+            Environment.NewLine,
+            testCases.Select((testCase, index) => BuildTestCall(exercise.Id, testCase, index + 1)));
+    }
+
+    private static IEnumerable<TestCaseInput> CreateRandomCases(string taskId)
+    {
+        var random = Random.Shared;
+        var count = random.Next(5, 16);
+
+        for (var index = 0; index < count; index++)
+        {
+            yield return taskId switch
+            {
+                "two-sum" => CreateTwoSumCase(random),
+                "reverse-string" => CreateTextCase(random),
+                "even-or-odd" => CreateNumberCase(random),
+                "find-the-largest" => CreateArrayCase(random),
+                "count-vowels" => CreateTextCase(random),
+                "sum-an-array" => CreateArrayCase(random),
+                _ => throw new InvalidOperationException("Неизвестный тип задания.")
+            };
+        }
+    }
+
+    private static TestCaseInput CreateTwoSumCase(Random random)
+    {
+        var numbers = new int[random.Next(10, 101)];
+        for (var index = 0; index < numbers.Length; index++)
+        {
+            // Large filler values leave exactly one pair that can reach the target.
+            numbers[index] = random.Next(1_000, 100_000);
+        }
+
+        var firstIndex = random.Next(numbers.Length);
+        var secondIndex = random.Next(numbers.Length - 1);
+        if (secondIndex >= firstIndex) secondIndex++;
+
+        var firstValue = random.Next(1, 50);
+        var secondValue = random.Next(100, 150);
+        numbers[firstIndex] = firstValue;
+        numbers[secondIndex] = secondValue;
+        var target = firstValue + secondValue;
+
+        return new TestCaseInput(
+            $"nums = {JsonSerializer.Serialize(numbers)}, target = {target}",
+            numbers,
+            target);
+    }
+
+    private static TestCaseInput CreateArrayCase(Random random)
+    {
+        var numbers = Enumerable.Range(0, random.Next(10, 101))
+            .Select(_ => random.Next(-100, 101))
+            .ToArray();
+        return new TestCaseInput($"nums = {JsonSerializer.Serialize(numbers)}", numbers);
+    }
+
+    private static TestCaseInput CreateTextCase(Random random)
+    {
+        const string alphabet = "abcdefghijklmnopqrstuvwxyz";
+        var text = new string(Enumerable.Range(0, random.Next(10, 101))
+            .Select(_ => alphabet[random.Next(alphabet.Length)])
+            .ToArray());
+        return new TestCaseInput($"text = {JsonSerializer.Serialize(text)}", Text: text);
+    }
+
+    private static TestCaseInput CreateNumberCase(Random random)
+    {
+        var number = random.Next(-1_000_000, 1_000_001);
+        return new TestCaseInput($"number = {number}", Number: number);
+    }
+
+    private static object GetExpectedValue(string taskId, TestCaseInput input)
+    {
+        return taskId switch
+        {
+            "two-sum" => FindTwoSum(RequireNumbers(input), RequireTarget(input)),
+            "reverse-string" => new string(RequireText(input).Reverse().ToArray()),
+            "even-or-odd" => RequireNumber(input) % 2 == 0 ? "Even" : "Odd",
+            "find-the-largest" => RequireNumbers(input).Max(),
+            "count-vowels" => RequireText(input).Count(character => "aeiouAEIOU".Contains(character)),
+            "sum-an-array" => RequireNumbers(input).Sum(),
+            _ => throw new InvalidOperationException("Неизвестный тип задания.")
+        };
+    }
+
+    private static string BuildTestCall(string taskId, TestCaseDescription testCase, int caseNumber)
+    {
+        var input = new TestCaseInput(
+            testCase.Input,
+            testCase.Numbers,
+            testCase.Target,
+            testCase.Text,
+            testCase.Number);
+        var expected = GetExpectedValue(taskId, input);
+
+        return taskId switch
+        {
+            "two-sum" => $"Check(results, Solution.TwoSum({FormatArray(RequireNumbers(input))}, {RequireTarget(input)}), {FormatArray((int[])expected)}, {caseNumber}, unordered: true);",
+            "reverse-string" => $"Check(results, Solution.ReverseString({JsonSerializer.Serialize(RequireText(input))}), {JsonSerializer.Serialize((string)expected)}, {caseNumber});",
+            "even-or-odd" => $"Check(results, Solution.EvenOrOdd({RequireNumber(input)}), {JsonSerializer.Serialize((string)expected)}, {caseNumber});",
+            "find-the-largest" => $"Check(results, Solution.FindLargest({FormatArray(RequireNumbers(input))}), {(int)expected}, {caseNumber});",
+            "count-vowels" => $"Check(results, Solution.CountVowels({JsonSerializer.Serialize(RequireText(input))}), {(int)expected}, {caseNumber});",
+            "sum-an-array" => $"Check(results, Solution.SumArray({FormatArray(RequireNumbers(input))}), {(int)expected}, {caseNumber});",
+            _ => throw new InvalidOperationException("Неизвестный тип задания.")
+        };
+    }
+
+    private static int[] FindTwoSum(int[] numbers, int target)
+    {
+        for (var first = 0; first < numbers.Length; first++)
+        {
+            for (var second = first + 1; second < numbers.Length; second++)
+            {
+                if (numbers[first] + numbers[second] == target) return [first, second];
+            }
+        }
+
+        return [];
+    }
+
+    private static string FormatArray(int[] numbers) => $"new int[] {{ {string.Join(", ", numbers)} }}";
+
+    private static int[] RequireNumbers(TestCaseInput input) =>
+        input.Numbers ?? throw new InvalidOperationException("В проверке отсутствует массив чисел.");
+
+    private static int RequireTarget(TestCaseInput input) =>
+        input.Target ?? throw new InvalidOperationException("В проверке отсутствует целевое число.");
+
+    private static int RequireNumber(TestCaseInput input) =>
+        input.Number ?? throw new InvalidOperationException("В проверке отсутствует число.");
+
+    private static string RequireText(TestCaseInput input) =>
+        input.Text ?? throw new InvalidOperationException("В проверке отсутствует строка.");
 }
 
