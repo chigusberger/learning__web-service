@@ -39,6 +39,8 @@
     .test-table .pending td { background: #10151b; }
     .test-table .passed td { background: #163327; }
     .test-table .failed td { background: #3a2024; }
+    .result-panel { border-color: #47795f; background: #14231d; }
+    .result-panel .section-head { border-bottom-color: #47795f; background: #193329; }
     textarea { display: block; width: 100%; min-height: 390px; padding: 16px; resize: vertical; border: 0; outline: 0; background: #10151b; color: #e8edf2; font: 14px/1.6 Consolas, monospace; tab-size: 4; }
     .actions { display: flex; align-items: center; gap: 12px; padding: 12px; }
     button { padding: 9px 16px; border: 0; border-radius: 6px; background: #82e2b9; color: #102019; font-weight: 700; cursor: pointer; }
@@ -72,7 +74,7 @@
               <div><span>Ожидаемый вывод</span><code id="task-output"></code></div>
             </div>
             <div class="speed-panel">
-              <h3>Скорость выполнения</h3>
+              <h3>Время выполнения</h3>
               <div class="speed-row"><span>Пользовательский алгоритм</span><strong id="user-time">—</strong></div>
               <div class="speed-row"><span>Эталонный алгоритм</span><strong id="reference-time">—</strong></div>
               <small>Среднее время одного вызова по 100 повторам каждого теста после прогрева.</small>
@@ -85,7 +87,7 @@
           <div class="actions"><button id="run">Запустить и проверить</button><span id="status" class="hint"></span></div>
         </section>
       </div>
-      <section style="margin-top:18px">
+      <section class="result-panel" style="margin-top:18px">
         <div class="section-head">Результат проверки</div>
         <div id="result" class="muted">Запустите код, чтобы увидеть результат.</div>
       </section>
@@ -197,14 +199,25 @@
     }
 
     function showPerformance(results) {
-      if (!results.length) return resetPerformance();
+      if (!results.length) {
+        resetPerformance();
+        return;
+      }
 
-      const average = values => values.reduce((total, value) => total + value, 0) / values.length;
-      document.querySelector("#user-time").textContent = formatTime(average(results.map(test => test.userMicroseconds)));
-      document.querySelector("#reference-time").textContent = formatTime(average(results.map(test => test.referenceMicroseconds)));
+      const average = propertyName => {
+        const pascalName = propertyName[0].toUpperCase() + propertyName.slice(1);
+        const values = results
+          .map(result => result[propertyName] ?? result[pascalName])
+          .filter(value => typeof value === "number" && Number.isFinite(value));
+        return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
+      };
+
+      document.querySelector("#user-time").textContent = formatTime(average("userMicroseconds"));
+      document.querySelector("#reference-time").textContent = formatTime(average("referenceMicroseconds"));
     }
 
     function formatTime(microseconds) {
+      if (!Number.isFinite(microseconds)) return "—";
       if (microseconds < 1) return `${(microseconds * 1000).toFixed(1)} нс`;
       if (microseconds < 1000) return `${microseconds.toFixed(2)} мкс`;
       return `${(microseconds / 1000).toFixed(2)} мс`;
@@ -223,6 +236,7 @@
       runButton.textContent = "Запуск…";
       resultBox.textContent = "Компиляция и проверка кода…";
       resultBox.className = "muted";
+      resetPerformance();
       try {
         const response = await fetch("/api/run", {
           method: "POST",
