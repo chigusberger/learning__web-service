@@ -151,7 +151,7 @@
         const result = results[index];
         const row = document.createElement("tr");
         row.className = result ? (result.ok ? "passed" : "failed") : "pending";
-        const expected = result?.expected ?? testCase.expected ?? "Скрыт до проверки";
+        const expected = result?.expected ?? testCase.expected ?? "—";
         const values = [String(index + 1), testCase.input, expected, result?.actual || "—"];
 
         values.forEach((value, valueIndex) => {
